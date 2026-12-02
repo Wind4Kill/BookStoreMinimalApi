@@ -8,6 +8,14 @@ services:
     environment: 
       ConnectionStrings__PostgreConnectionString: ${DB_CONNECTION}
       ConnectionStrings__RedisConnectionString: ${REDIS_CONNECTION}
+      Jwt__SecretKey: ${JWT_SECRETKEY}
+      Jwt__Audience: ${JWT_AUDIENCE}
+      Jwt__Issuer: ${JWT_ISSUER}
+      Jwt__Expiration: ${JWT_EXPIRATION}
+      AdminCredentials__Login: ${ADMIN_LOGIN}
+      AdminCredentials__Email: ${ADMIN_EMAIL}
+      AdminCredentials__Password: ${ADMIN__PASSWORD}}
+
     depends_on:
       db:
         condition: service_healthy

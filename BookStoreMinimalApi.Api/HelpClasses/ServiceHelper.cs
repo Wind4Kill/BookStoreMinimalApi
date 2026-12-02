@@ -39,7 +39,7 @@ namespace BookStoreMinimalApi.Api.HelpClasses
             {
                 services.AddStackExchangeRedisOutputCache((options) =>
                 {
-                    options.Configuration = configuration.GetConnectionString("RedisConnectionString");
+                    options.Configuration = configuration.GetConnectionString("UpstashRedisConnection");
                     options.InstanceName = "bookstore-api-cache";
 
                 });

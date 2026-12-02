@@ -16,7 +16,7 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApiServices(builder.Configuration, builder.Environment);
 builder.Services.AddApplication(builder.Configuration);
-builder.Services.AddData(builder.Configuration.GetConnectionString("PostgreConnectionString"));
+builder.Services.AddData(builder.Configuration.GetConnectionString("NeonPostgreConnection"));
 
 var app = builder.Build();
 
