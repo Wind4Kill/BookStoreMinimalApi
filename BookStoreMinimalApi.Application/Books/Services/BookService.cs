@@ -14,18 +14,19 @@ namespace BookStoreMinimalApi.Application.Books.Services
 {
     public class BookService : IBookService
     {
+        readonly SemaphoreSlim semaphore = new(1, 1);
         readonly IUnitOfWork _unitOfWork;
         readonly IAuthorService _authorService;
         readonly IBookRepository _bookRepository;
         readonly ICategoryService _categoryService;
         readonly IMapper _mapper;
-        readonly ICacheService<Book> _cache;
+        readonly ICacheService<GetBookByIdDTO> _cache;
         public BookService(IUnitOfWork unitOfWork,
         IBookRepository bookRepository,
         IAuthorService authorService,
         ICategoryService categoryService,
         IMapper mapper,
-        ICacheService<Book> cache)
+        ICacheService<GetBookByIdDTO> cache)
         {
             _unitOfWork = unitOfWork;
             _bookRepository = bookRepository;
@@ -78,14 +79,23 @@ namespace BookStoreMinimalApi.Application.Books.Services
 
         public async Task<GetBookByIdDTO> GetBookById(int id, CancellationToken cancellationToken)
         {
-            Book? requestedBook = _cache.GetFromCache(id, cancellationToken);
-            if (requestedBook is null)
+            GetBookByIdDTO? requestedBookDto = _cache.GetFromCache(id, cancellationToken);
+            if (requestedBookDto is null)
             {
-                requestedBook = await CheckIfBookExistsOrThrowException(id, cancellationToken);
-                _cache.AddToCache(requestedBook, requestedBook.BookId, cancellationToken);
+                await semaphore.WaitAsync();
+                try
+                {
+                    Book requestedBook = await CheckIfBookExistsOrThrowException(id, cancellationToken);
+                    requestedBookDto = _mapper.Map<GetBookByIdDTO>(requestedBook);
+                    _cache.AddToCache(requestedBookDto, requestedBook.BookId, cancellationToken);
+                }
+                finally
+
+                {
+                    semaphore.Release();
+                }
             }
-            GetBookByIdDTO mappedBook = _mapper.Map<GetBookByIdDTO>(requestedBook);
-            return mappedBook!;
+            return requestedBookDto;
         }
 
         public async Task UpdateBook(int id, ChangeBookDto changeBook, CancellationToken cancellationToken)

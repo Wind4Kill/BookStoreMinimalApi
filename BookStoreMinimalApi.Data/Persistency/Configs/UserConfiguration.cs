@@ -12,7 +12,7 @@ namespace BookStoreMinimalApi.Data.Persistency.Configs
     {
         public void Configure(EntityTypeBuilder<User> builder)
         {
-            builder.HasMany(u => u.Reviews).WithOne().HasForeignKey(r => r.UserId).IsRequired();
+            builder.HasMany(u => u.Reviews).WithOne().HasForeignKey(r => r.UserId);
         }
     }
 }
