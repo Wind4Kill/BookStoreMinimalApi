@@ -25,6 +25,14 @@ if (app.Environment.IsProduction())
 {
       app.UseExceptionHandler();
       await app.UpdateDatabase();
+
+      var forwardedHeadersOptions = new ForwardedHeadersOptions()
+      {
+            ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor |
+              Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto
+
+      };
+      app.UseForwardedHeaders(forwardedHeadersOptions);
 }
 app.UseRouting();
 
