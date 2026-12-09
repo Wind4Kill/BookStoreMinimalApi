@@ -38,21 +38,22 @@ namespace BookStoreMinimalApi.Data.Services
         public async Task<GetTokensDTO> Login(UserLoginDTO userCredentials)
         {
             User? requestedUser = await _userManager.FindByEmailAsync(userCredentials.Email);
+            var scopeValues = new Dictionary<string, object> { ["UserEmail"] = userCredentials.Email, ["UserLogin"] = requestedUser?.UserName ?? string.Empty }; 
 
-            using (_logger.BeginScope(new Dictionary<string, object> { ["UserEmail"] = userCredentials.Email, ["UserLogin"] = requestedUser?.UserName ?? string.Empty }))
+            using (_logger.BeginScope(scopeValues))
             {
                 _logger.LogInformation("User login started.");
 
                 if (requestedUser is null)
                 {
-                    throw new UserNotFoundException("Requested user wasn't found.");
+                    throw new UserNotFoundException("Requested user wasn't found.", scopeValues);
                 }
 
                 bool isPasswordValid = await _userManager.CheckPasswordAsync(requestedUser, userCredentials.Password);
 
                 if (!isPasswordValid)
                 {
-                    throw new UserCredentialsValidationException("Provided user data is wrong.");
+                    throw new UserCredentialsValidationException("Provided user data is wrong.", scopeValues);
                 }
 
                 var claims = (await _userManager.GetClaimsAsync(requestedUser)).ToList();
@@ -117,7 +118,7 @@ namespace BookStoreMinimalApi.Data.Services
                     if (!result.Succeeded)
                     {
                         string errorMessage = string.Join(", ", result.Errors.Select(e => e.Description));
-                        throw new UserCredentialsValidationException(errorMessage);
+                        throw new UserCredentialsValidationException(errorMessage, scopeValues);
                     }
                     await _userManager.AddClaimsAsync(createdUser, claims);
 
@@ -142,7 +143,7 @@ namespace BookStoreMinimalApi.Data.Services
                 User? requestedUser = await _userManager.GetUserAsync(claims);
                 if (requestedUser is null)
                 {
-                    throw new EntityNotFoundException("User wasn't found.");
+                    throw new EntityNotFoundException("User wasn't found.", scopeValues);
                 }
                 await _dbContext.Entry(requestedUser).Collection(ru => ru.Reviews).LoadAsync();
                 requestedUser.Reviews.Add(review);

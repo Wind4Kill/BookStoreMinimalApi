@@ -40,15 +40,15 @@ namespace BookStoreMinimalApi.Application.Reviews.Services
         }
         public async Task<ReviewDto> AddReview(int bookId, ReviewDto reviewDto, ClaimsPrincipal claims, CancellationToken cancellationToken)
         {
-
-            using (_logger.BeginScope(new Dictionary<string, object> { ["BookId"] = bookId }))
+            var scopeValues = new Dictionary<string, object> { ["BookId"] = bookId };
+            using (_logger.BeginScope(scopeValues))
             {
                 _logger.LogInformation("Review creation started.");
 
                 Book? requestedBook = await _bookRepository.GetBookById(bookId, cancellationToken);
                 if (requestedBook is null)
                 {
-                    throw new EntityNotFoundException("Requested books wasn't found.");
+                    throw new EntityNotFoundException("Requested books wasn't found.", scopeValues);
                 }
                 Review createdReview = _mapper.Map<Review>(reviewDto);
                 requestedBook.Reviews!.Add(createdReview);
