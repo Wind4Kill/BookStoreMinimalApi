@@ -1,4 +1,5 @@
 using System.Collections;
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using BookStoreMinimalApi.Data;
 using BookStoreMinimalApi.Domain.Entities;
@@ -82,7 +83,12 @@ namespace BookStoreMinimalApi
                     new Claim("Role", "Admin")
                 };
 
-                await userManager.CreateAsync(admin, app.Configuration["AdminCredentials:Password"]!);
+                var result = await userManager.CreateAsync(admin, app.Configuration["AdminCredentials:Password"]!);
+
+                if (!result.Succeeded)
+                {
+                    throw new ValidationException(string.Join(", ", result.Errors.Select(e=>e.Description)));
+                }
                 await userManager.AddClaimsAsync(admin, claims);
             }
             return;

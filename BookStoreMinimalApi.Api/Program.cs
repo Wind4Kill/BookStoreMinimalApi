@@ -27,7 +27,7 @@ var app = builder.Build();
 
 app.UseStatusCodePages();
 app.UseSerilogRequestLogging();
-if (app.Environment.IsProduction())
+if (app.Environment.IsProduction()||app.Environment.IsDevelopment())
 {
       app.UseExceptionHandler();
       await app.UpdateDatabase();
