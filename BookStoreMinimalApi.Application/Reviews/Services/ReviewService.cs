@@ -12,12 +12,13 @@ using BookStoreMinimalApi.Application.Reviews.DTOs;
 using BookStoreMinimalApi.Data;
 using BookStoreMinimalApi.Domain.DTOs;
 using BookStoreMinimalApi.Domain.Entities;
+using Microsoft.Extensions.Logging;
 
 namespace BookStoreMinimalApi.Application.Reviews.Services
 {
     public class ReviewService : IReviewService
     {
-
+        readonly ILogger<IReviewService> _logger;
         readonly IMapper _mapper;
 
         IUnitOfWork _unitOfWork;
@@ -28,8 +29,9 @@ namespace BookStoreMinimalApi.Application.Reviews.Services
 
         readonly IReviewRepository _reviewRepository;
 
-        public ReviewService(IMapper mapper, IUnitOfWork unitOfWork, IReviewRepository reviewRepository, IBookRepository bookRepository, IUserService userService)
+        public ReviewService(ILogger<IReviewService> logger,IMapper mapper, IUnitOfWork unitOfWork, IReviewRepository reviewRepository, IBookRepository bookRepository, IUserService userService)
         {
+            _logger = logger;
             _mapper = mapper;
             _unitOfWork = unitOfWork;
             _reviewRepository = reviewRepository;
@@ -38,19 +40,26 @@ namespace BookStoreMinimalApi.Application.Reviews.Services
         }
         public async Task<ReviewDto> AddReview(int bookId, ReviewDto reviewDto, ClaimsPrincipal claims, CancellationToken cancellationToken)
         {
-            Book? requestedBook = await _bookRepository.GetBookById(bookId, cancellationToken);
-            if (requestedBook is null)
-            {
-                throw new EntityNotFoundException("Requested books wasn't found.");
-            }
-            Review createdReview = _mapper.Map<Review>(reviewDto);
-            requestedBook.Reviews!.Add(createdReview);
-            requestedBook.EvaluateRating();
 
-            await _userService.AddReviewToUser(claims, createdReview);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
-            ReviewDto mappedReview = _mapper.Map<ReviewDto>(createdReview);
-            return mappedReview;
+            using (_logger.BeginScope(new Dictionary<string, object> { ["BookId"] = bookId }))
+            {
+                _logger.LogInformation("Review creation started.");
+
+                Book? requestedBook = await _bookRepository.GetBookById(bookId, cancellationToken);
+                if (requestedBook is null)
+                {
+                    throw new EntityNotFoundException("Requested books wasn't found.");
+                }
+                Review createdReview = _mapper.Map<Review>(reviewDto);
+                requestedBook.Reviews!.Add(createdReview);
+                requestedBook.EvaluateRating();
+
+                await _userService.AddReviewToUser(claims, createdReview);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+                _logger.LogInformation("Review added.");
+                ReviewDto mappedReview = _mapper.Map<ReviewDto>(createdReview);
+                return mappedReview;
+            }
 
         }
     }

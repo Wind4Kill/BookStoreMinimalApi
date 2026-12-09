@@ -12,15 +12,21 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApiServices(builder.Configuration, builder.Environment);
 builder.Services.AddApplication(builder.Configuration);
-builder.Services.AddData(builder.Configuration.GetConnectionString("NeonPostgreConnection"));
-
+builder.Services.AddData(builder.Configuration.GetConnectionString("PostgreConnectionString"));
+builder.Host.UseSerilog((context, configuration) =>
+{
+      configuration.ReadFrom.Configuration(context.Configuration);
+}
+);
 var app = builder.Build();
 
 app.UseStatusCodePages();
+app.UseSerilogRequestLogging();
 if (app.Environment.IsProduction())
 {
       app.UseExceptionHandler();
@@ -47,7 +53,6 @@ if (app.Environment.IsDevelopment() || app.Environment.IsProduction())
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseOutputCache();
-
 app.AddBookEndpoints();
 app.AddUserEndpoints();
 

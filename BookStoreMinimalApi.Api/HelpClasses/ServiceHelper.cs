@@ -44,6 +44,7 @@ namespace BookStoreMinimalApi.Api.HelpClasses
 
                 });
             }
+
             services.AddOutputCache();
             services.AddAutoMapper(cfg =>
             {

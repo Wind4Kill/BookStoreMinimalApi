@@ -12,19 +12,23 @@ using BookStoreMinimalApi.Domain.Entities.User;
 using BookStoreMinimalApi.Domain.Exceptions.Users;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace BookStoreMinimalApi.Data.Services
 {
     public class UserService : IUserService
     {
+        readonly ILogger<IUserService> _logger;
         readonly IHttpContextAccessor _httpContext;
         readonly ApplicationContext _dbContext;
         readonly UserManager<User> _userManager;
         readonly ITokenProvider _tokenProvider;
 
-        public UserService(IHttpContextAccessor httpContext, ApplicationContext dbContext, UserManager<User> userManager, ITokenProvider tokenProvider)
+        public UserService(ILogger<IUserService> logger, IHttpContextAccessor httpContext, ApplicationContext dbContext, UserManager<User> userManager, ITokenProvider tokenProvider)
         {
+            _logger = logger;
             _httpContext = httpContext;
             _dbContext = dbContext;
             _userManager = userManager;
@@ -82,40 +86,62 @@ namespace BookStoreMinimalApi.Data.Services
         {
             User createdUser = new User(userCredentials.Login) { Email = userCredentials.Email };
 
-            List<Claim> claims = new()
+            var scopeValues = new Dictionary<string, object>()
             {
-                new Claim("Role", "User")
+                {"UserLogin", userCredentials.Login},
+                {"UserEmail", userCredentials.Email }
             };
 
-            var strategy = _dbContext.Database.CreateExecutionStrategy();
-
-            await strategy.ExecuteAsync(async () =>
+            using (_logger.BeginScope(scopeValues))
             {
-                await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
-
-                var result = await _userManager.CreateAsync(createdUser, userCredentials.Password);
-
-                if (!result.Succeeded)
+                _logger.LogInformation("User registration started.");
+                List<Claim> claims = new()
                 {
-                    string errorMessage = string.Join(", ", result.Errors.Select(e => e.Description));
-                    throw new UserCredentialsValidationException(errorMessage);
-                }
-                await _userManager.AddClaimsAsync(createdUser, claims);
+                    new Claim("Role", "User")
+                };
 
-                await transaction.CommitAsync(cancellationToken);
-            });
+                var strategy = _dbContext.Database.CreateExecutionStrategy();
+
+                await strategy.ExecuteAsync(async () =>
+                {
+                    await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+                    var result = await _userManager.CreateAsync(createdUser, userCredentials.Password);
+
+                    if (!result.Succeeded)
+                    {
+                        string errorMessage = string.Join(", ", result.Errors.Select(e => e.Description));
+                        throw new UserCredentialsValidationException(errorMessage);
+                    }
+                    await _userManager.AddClaimsAsync(createdUser, claims);
+
+                    await transaction.CommitAsync(cancellationToken);
+
+                    _logger.LogInformation("User registration succeed.");
+                });
+            }
+
 
         }
 
         public async Task AddReviewToUser(ClaimsPrincipal claims, Review review)
         {
-            User? requestedUser = await _userManager.GetUserAsync(claims);
-            if (requestedUser is null)
+            var scopeValues = new Dictionary<string, object>
             {
-                throw new EntityNotFoundException("User wasn't found.");
+                ["UserId"] = claims.FindFirstValue("Sub")!
+            };
+            using (_logger.BeginScope(scopeValues))
+            {
+                _logger.LogInformation("Adding review to user initialized.");
+                User? requestedUser = await _userManager.GetUserAsync(claims);
+                if (requestedUser is null)
+                {
+                    throw new EntityNotFoundException("User wasn't found.");
+                }
+                await _dbContext.Entry(requestedUser).Collection(ru => ru.Reviews).LoadAsync();
+                requestedUser.Reviews.Add(review);
+                _logger.LogInformation("Review added to user.");
             }
-            await _dbContext.Entry(requestedUser).Collection(ru => ru.Reviews).LoadAsync();
-            requestedUser.Reviews.Add(review);
         }
 
         public async Task<GetTokensDTO> RefreshAccessToken(string token)

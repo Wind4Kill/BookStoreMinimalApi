@@ -2,10 +2,11 @@ using BookStoreMinimalApi.Application.Exceptions;
 using BookStoreMinimalApi.Domain.Exceptions.Users;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Serilog.Context;
 
 namespace BookStoreMinimalApi.Api
 {
-    public class CustomExceptionHandler : IExceptionHandler
+    public class CustomExceptionHandler(ILogger<CustomExceptionHandler> logger) : IExceptionHandler
     {
         public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
         {
@@ -21,12 +22,14 @@ namespace BookStoreMinimalApi.Api
             {
                 Title = message,
                 Status = statusCode,
-                Detail=exception.Message
+                Detail = exception.Message
             };
 
+            logger.LogError(exception,"{ErrorMessage}", message);
             httpContext.Response.StatusCode = statusCode;
             await httpContext.Response.WriteAsJsonAsync(details, cancellationToken);
             return true;
+
         }
     }
 }

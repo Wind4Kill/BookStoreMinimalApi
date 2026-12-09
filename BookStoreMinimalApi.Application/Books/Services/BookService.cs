@@ -10,10 +10,13 @@ using BookStoreMinimalApi.Application.Books.FiltrationEntities;
 using BookStoreMinimalApi.Application.Exceptions;
 using BookStoreMinimalApi.Application.Interfaces.Abstractions;
 using BookStoreMinimalApi.Api.Endpoints;
+using Microsoft.Extensions.Logging;
+using Microsoft.IdentityModel.Logging;
 namespace BookStoreMinimalApi.Application.Books.Services
 {
     public class BookService : IBookService
     {
+        readonly ILogger<IBookService> _logger;
         readonly SemaphoreSlim semaphore = new(1, 1);
         readonly IUnitOfWork _unitOfWork;
         readonly IAuthorService _authorService;
@@ -21,13 +24,14 @@ namespace BookStoreMinimalApi.Application.Books.Services
         readonly ICategoryService _categoryService;
         readonly IMapper _mapper;
         readonly ICacheService<GetBookByIdDTO> _cache;
-        public BookService(IUnitOfWork unitOfWork,
+        public BookService(ILogger<IBookService> logger, IUnitOfWork unitOfWork,
         IBookRepository bookRepository,
         IAuthorService authorService,
         ICategoryService categoryService,
         IMapper mapper,
         ICacheService<GetBookByIdDTO> cache)
         {
+            _logger = logger;
             _unitOfWork = unitOfWork;
             _bookRepository = bookRepository;
             _authorService = authorService;
@@ -38,34 +42,44 @@ namespace BookStoreMinimalApi.Application.Books.Services
 
         public async Task<GetBookByIdDTO> CreateBook(CreateBookDto bookDto, CancellationToken cancellationToken)
         {
-            Author? checkAuthor = await _authorService.CheckExistingAuthor(bookDto.Author.Name, cancellationToken);
-
-            var bookCategories = await _categoryService.
-            CheckExistingCategories(bookDto.Categories.Select(c => c.CategoryName).ToArray(),
-            cancellationToken);
-
-            Book createdBook = new Book()
+            using (_logger.BeginScope(new Dictionary<string, object> { ["BookName"] = bookDto.Title }))
             {
-                Title = bookDto.Title,
-                Description = bookDto.Description,
-                Cost = bookDto.Cost,
-                Author = checkAuthor ?? new Author(bookDto.Author.DateOfBirth) { Name = bookDto.Author.Name },
-                Categories = bookCategories
-            };
+                _logger.LogInformation("Book creation process started.");
 
-            createdBook = await _bookRepository.AddBook(createdBook);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+                Author? checkAuthor = await _authorService.CheckExistingAuthor(bookDto.Author.Name, cancellationToken);
 
-            GetBookByIdDTO mappedBook = _mapper.Map<GetBookByIdDTO>(createdBook);
-            return mappedBook;
+                var bookCategories = await _categoryService.
+                CheckExistingCategories(bookDto.Categories.Select(c => c.CategoryName).ToArray(),
+                cancellationToken);
+
+                Book createdBook = new Book()
+                {
+                    Title = bookDto.Title,
+                    Description = bookDto.Description,
+                    Cost = bookDto.Cost,
+                    Author = checkAuthor ?? new Author(bookDto.Author.DateOfBirth) { Name = bookDto.Author.Name },
+                    Categories = bookCategories
+                };
+
+                createdBook = await _bookRepository.AddBook(createdBook);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+                _logger.LogInformation("Book creation finished.");
+                GetBookByIdDTO mappedBook = _mapper.Map<GetBookByIdDTO>(createdBook);
+                return mappedBook;
+            }
         }
 
         public async Task DeleteBook(int id, CancellationToken cancellationToken)
         {
-            Book requestedBook = await CheckIfBookExistsOrThrowException(id, cancellationToken);
-            await _bookRepository.DeleteBook(requestedBook);
-            await _unitOfWork.SaveChangesAsync();
-            _cache.RemoveFromCache(id);
+            using (_logger.BeginScope(new Dictionary<string, object> { ["BookId"] = id }))
+            {
+                _logger.LogInformation("Book deletion started.");
+                Book requestedBook = await CheckIfBookExistsOrThrowException(id, cancellationToken);
+                await _bookRepository.DeleteBook(requestedBook);
+                await _unitOfWork.SaveChangesAsync();
+                _logger.LogInformation("Book deletion succeed.");
+                _cache.RemoveFromCache(id);
+            }
         }
 
         public async Task<List<GetBookDTO>> GetAllBooks(Filtration filters, CancellationToken cancellationToken)
@@ -85,12 +99,17 @@ namespace BookStoreMinimalApi.Application.Books.Services
                 await semaphore.WaitAsync();
                 try
                 {
-                    Book requestedBook = await CheckIfBookExistsOrThrowException(id, cancellationToken);
-                    requestedBookDto = _mapper.Map<GetBookByIdDTO>(requestedBook);
-                    _cache.AddToCache(requestedBookDto, requestedBook.BookId, cancellationToken);
+                    using (_logger.BeginScope(new Dictionary<string, object> { ["BookId"] = id }))
+                    {
+                        _logger.LogInformation("Caching of book started.");
+                        Book requestedBook = await CheckIfBookExistsOrThrowException(id, cancellationToken);
+                        requestedBookDto = _mapper.Map<GetBookByIdDTO>(requestedBook);
+                        _cache.AddToCache(requestedBookDto, requestedBook.BookId, cancellationToken);
+                        _logger.LogInformation("Caching of book finished.");
+                    }
+
                 }
                 finally
-
                 {
                     semaphore.Release();
                 }
@@ -100,13 +119,18 @@ namespace BookStoreMinimalApi.Application.Books.Services
 
         public async Task UpdateBook(int id, ChangeBookDto changeBook, CancellationToken cancellationToken)
         {
-            Book requestedBook = await CheckIfBookExistsOrThrowException(id, cancellationToken);
+            using (_logger.BeginScope(new Dictionary<string, object> { ["BookId"] = id }))
+            {
+                _logger.LogInformation("Book update started.");
+                Book requestedBook = await CheckIfBookExistsOrThrowException(id, cancellationToken);
 
-            _mapper.Map(changeBook, requestedBook);
+                _mapper.Map(changeBook, requestedBook);
 
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            _cache.RemoveFromCache(requestedBook.BookId);
+                _cache.RemoveFromCache(requestedBook.BookId);
+                _logger.LogInformation("Book update finished");
+            }
 
         }
 
