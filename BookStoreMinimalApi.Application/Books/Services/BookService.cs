@@ -63,7 +63,7 @@ namespace BookStoreMinimalApi.Application.Books.Services
 
                 createdBook = await _bookRepository.AddBook(createdBook);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
-                _logger.LogInformation("Book creation finished.");
+                _logger.LogInformation("Book {BookId} created.", createdBook.BookId);
                 GetBookByIdDTO mappedBook = _mapper.Map<GetBookByIdDTO>(createdBook);
                 return mappedBook;
             }
