@@ -39,47 +39,53 @@ namespace BookStoreMinimalApi.Data.Services
         {
             User? requestedUser = await _userManager.FindByEmailAsync(userCredentials.Email);
 
-            if (requestedUser is null)
+            using (_logger.BeginScope(new Dictionary<string, object> { ["UserEmail"] = userCredentials.Email, ["UserLogin"] = requestedUser?.UserName ?? string.Empty }))
             {
-                throw new UserNotFoundException("Requested user wasn't found.");
+                _logger.LogInformation("User login started.");
+
+                if (requestedUser is null)
+                {
+                    throw new UserNotFoundException("Requested user wasn't found.");
+                }
+
+                bool isPasswordValid = await _userManager.CheckPasswordAsync(requestedUser, userCredentials.Password);
+
+                if (!isPasswordValid)
+                {
+                    throw new UserCredentialsValidationException("Provided user data is wrong.");
+                }
+
+                var claims = (await _userManager.GetClaimsAsync(requestedUser)).ToList();
+
+                await _dbContext.Entry(requestedUser).Collection(u => u.RefreshTokens).LoadAsync();
+                if (requestedUser.RefreshTokens is not null)
+                {
+                    _dbContext.RefreshTokens.RemoveRange(requestedUser.RefreshTokens);
+                }
+
+                string accessToken = _tokenProvider.GenerateAccessToken(requestedUser, claims);
+
+                RefreshToken refreshToken = new RefreshToken()
+                {
+                    RefreshTokenId = Guid.NewGuid().ToString(),
+                    ExpirationUtc = DateTime.UtcNow.AddDays(3),
+                    Token = _tokenProvider.GenerateRefreshToken(),
+                    User = requestedUser
+                };
+
+                _dbContext.RefreshTokens.Add(refreshToken);
+
+                await _dbContext.SaveChangesAsync();
+
+                GetTokensDTO tokens = new GetTokensDTO()
+                {
+                    AccessToken = accessToken,
+                    RefreshToken = refreshToken.Token
+                };
+                _logger.LogInformation("User login succeed.");
+                
+                return tokens;
             }
-
-            bool isPasswordValid = await _userManager.CheckPasswordAsync(requestedUser, userCredentials.Password);
-
-            if (!isPasswordValid)
-            {
-                throw new UserCredentialsValidationException("Provided user data is wrong.");
-            }
-
-            var claims = (await _userManager.GetClaimsAsync(requestedUser)).ToList();
-
-            await _dbContext.Entry(requestedUser).Collection(u => u.RefreshTokens).LoadAsync();
-            if (requestedUser.RefreshTokens is not null)
-            {
-                _dbContext.RefreshTokens.RemoveRange(requestedUser.RefreshTokens);
-            }
-
-            string accessToken = _tokenProvider.GenerateAccessToken(requestedUser, claims);
-
-            RefreshToken refreshToken = new RefreshToken()
-            {
-                RefreshTokenId = Guid.NewGuid().ToString(),
-                ExpirationUtc = DateTime.UtcNow.AddDays(3),
-                Token = _tokenProvider.GenerateRefreshToken(),
-                User = requestedUser
-            };
-
-            _dbContext.RefreshTokens.Add(refreshToken);
-
-            await _dbContext.SaveChangesAsync();
-
-            GetTokensDTO tokens = new GetTokensDTO()
-            {
-                AccessToken = accessToken,
-                RefreshToken = refreshToken.Token
-            };
-
-            return tokens;
         }
 
         public async Task RegisterUser(UserRegisterDTO userCredentials, CancellationToken cancellationToken)
