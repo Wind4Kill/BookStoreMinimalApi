@@ -1,4 +1,5 @@
 using BookStoreMinimalApi.Application.Exceptions;
+using BookStoreMinimalApi.Domain.Exceptions;
 using BookStoreMinimalApi.Domain.Exceptions.Users;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -25,7 +26,12 @@ namespace BookStoreMinimalApi.Api
                 Detail = exception.Message
             };
 
-            logger.LogError(exception,"{ErrorMessage}", message);
+            // BaseException? baseException = exception as BaseException;
+            // if (baseException is not null)
+            // {
+            //     using var scope = logger.BeginScope(baseException.ScopeValues);
+            // }
+            logger.LogError(exception, "{ErrorMessage}", message);
             httpContext.Response.StatusCode = statusCode;
             await httpContext.Response.WriteAsJsonAsync(details, cancellationToken);
             return true;
