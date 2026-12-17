@@ -70,8 +70,8 @@ jobs:
         run: |
           mkdir -p artifacts
           dotnet ef migrations bundle \
-            --project CourseApi.Data/CourseApi.Data.csproj \
-            --startup-project CourseApi.Api/CourseApi.Api.csproj \
+            --project BookStoreMinimalApi.Data/BookStoreMinimalApi.Data.csproj \
+            --startup-project BookStoreMinimalApi.Api/BookStoreMinimalApi.Api.csproj \
             --configuration Release \
             --self-contained \
             --target-runtime linux-x64 \
