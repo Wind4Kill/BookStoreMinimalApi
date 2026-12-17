@@ -38,7 +38,7 @@ namespace BookStoreMinimalApi.Data.Services
         public async Task<GetTokensDTO> Login(UserLoginDTO userCredentials)
         {
             User? requestedUser = await _userManager.FindByEmailAsync(userCredentials.Email);
-            var scopeValues = new Dictionary<string, object> { ["UserEmail"] = userCredentials.Email, ["UserLogin"] = requestedUser?.UserName ?? string.Empty }; 
+            var scopeValues = new Dictionary<string, object> { ["UserEmail"] = userCredentials.Email, ["UserLogin"] = requestedUser?.UserName ?? string.Empty };
 
             using (_logger.BeginScope(scopeValues))
             {
@@ -84,7 +84,7 @@ namespace BookStoreMinimalApi.Data.Services
                     RefreshToken = refreshToken.Token
                 };
                 _logger.LogInformation("User login succeed.");
-                
+
                 return tokens;
             }
         }
@@ -143,6 +143,7 @@ namespace BookStoreMinimalApi.Data.Services
                 User? requestedUser = await _userManager.GetUserAsync(claims);
                 if (requestedUser is null)
                 {
+                    _logger.LogWarning("Review to user adding operation failed.");
                     throw new EntityNotFoundException("User wasn't found.", scopeValues);
                 }
                 await _dbContext.Entry(requestedUser).Collection(ru => ru.Reviews).LoadAsync();
@@ -153,30 +154,41 @@ namespace BookStoreMinimalApi.Data.Services
 
         public async Task<GetTokensDTO> RefreshAccessToken(string token)
         {
-            RefreshToken? refreshToken = await _dbContext.RefreshTokens.Include(r => r.User).SingleOrDefaultAsync(r => r.Token == token);
-            if (refreshToken is null || refreshToken.ExpirationUtc < DateTime.UtcNow)
+            var scopeValues = new Dictionary<string, object> { ["UserId"] = _httpContext.HttpContext.User.FindFirstValue("Sub") };
+            using (_logger.BeginScope(scopeValues))
             {
-                throw new InvalidOperationException("Token expired.");
+                _logger.LogInformation("Refresh token operation started.");
+                RefreshToken? refreshToken = await _dbContext.RefreshTokens.Include(r => r.User).SingleOrDefaultAsync(r => r.Token == token);
+                if (refreshToken is null || refreshToken.ExpirationUtc < DateTime.UtcNow)
+                {
+                    _logger.LogWarning("Refresh token operation failed.");
+                    throw new InvalidOperationException("Token expired.");
+                }
+
+                if (!CheckUserId(refreshToken.UserId))
+                {
+                    _logger.LogError("Refresh token operation failed. Possibility of fraud is detected.");
+                    throw new InvalidOperationException("Operation is not permitted.");
+                }
+
+                var claims = (await _userManager.GetClaimsAsync(refreshToken.User)).ToList();
+                string accessToken = _tokenProvider.GenerateAccessToken(refreshToken.User, claims);
+                refreshToken.Token = _tokenProvider.GenerateRefreshToken();
+                refreshToken.ExpirationUtc = DateTime.UtcNow.AddDays(7);
+                await _dbContext.SaveChangesAsync();
+
+                GetTokensDTO tokens = new()
+                {
+                    AccessToken = accessToken,
+                    RefreshToken = refreshToken.Token
+                };
+
+                _logger.LogInformation("Tokens have been refreshed successfully");
+
+                return tokens;
+
             }
 
-            if (!CheckUserId(refreshToken.UserId))
-            {
-                throw new InvalidOperationException("Operation is not permitted.");
-            }
-
-            var claims = (await _userManager.GetClaimsAsync(refreshToken.User)).ToList();
-            string accessToken = _tokenProvider.GenerateAccessToken(refreshToken.User, claims);
-            refreshToken.Token = _tokenProvider.GenerateRefreshToken();
-            refreshToken.ExpirationUtc = DateTime.UtcNow.AddDays(7);
-            await _dbContext.SaveChangesAsync();
-
-            GetTokensDTO tokens = new()
-            {
-                AccessToken = accessToken,
-                RefreshToken = refreshToken.Token
-            };
-
-            return tokens;
         }
 
         private bool CheckUserId(string userId)

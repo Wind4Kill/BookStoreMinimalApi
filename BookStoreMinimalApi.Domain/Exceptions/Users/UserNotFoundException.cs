@@ -7,6 +7,6 @@ namespace BookStoreMinimalApi.Domain.Exceptions.Users
 {
     public class UserNotFoundException : BaseException
     {
-        public UserNotFoundException(string message, Dictionary<string, object> scopeValues):base(message, scopeValues){}
+        public UserNotFoundException(string message, object? scope):base(message, scope){}
     }
 }

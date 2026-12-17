@@ -42,7 +42,7 @@ namespace BookStoreMinimalApi.Application.Books.Services
 
         public async Task<GetBookByIdDTO> CreateBook(CreateBookDto bookDto, CancellationToken cancellationToken)
         {
-            using (_logger.BeginScope(new Dictionary<string, object> { ["BookName"] = bookDto.Title }))
+            using (_logger.BeginScope(bookDto.Title))
             {
                 _logger.LogInformation("Book creation process started.");
 
@@ -71,11 +71,10 @@ namespace BookStoreMinimalApi.Application.Books.Services
 
         public async Task DeleteBook(int id, CancellationToken cancellationToken)
         {
-            var scopeValues = new Dictionary<string, object> { ["BookId"] = id };
-            using (_logger.BeginScope(scopeValues))
+            using (_logger.BeginScope(id))
             {
                 _logger.LogInformation("Book deletion started.");
-                Book requestedBook = await CheckIfBookExistsOrThrowException(id, cancellationToken, scopeValues);
+                Book requestedBook = await CheckIfBookExistsOrThrowException(id, cancellationToken, id);
                 await _bookRepository.DeleteBook(requestedBook);
                 await _unitOfWork.SaveChangesAsync();
                 _logger.LogInformation("Book deletion succeed.");
@@ -100,11 +99,10 @@ namespace BookStoreMinimalApi.Application.Books.Services
                 await semaphore.WaitAsync();
                 try
                 {
-                    var scopeValues = new Dictionary<string, object> { ["BookId"] = id };
-                    using (_logger.BeginScope(scopeValues))
+                    using (_logger.BeginScope(id))
                     {
                         _logger.LogInformation("Caching of book started.");
-                        Book requestedBook = await CheckIfBookExistsOrThrowException(id, cancellationToken, scopeValues);
+                        Book requestedBook = await CheckIfBookExistsOrThrowException(id, cancellationToken, id);
                         requestedBookDto = _mapper.Map<GetBookByIdDTO>(requestedBook);
                         _cache.AddToCache(requestedBookDto, requestedBook.BookId, cancellationToken);
                         _logger.LogInformation("Caching of book finished.");
@@ -121,11 +119,10 @@ namespace BookStoreMinimalApi.Application.Books.Services
 
         public async Task UpdateBook(int id, ChangeBookDto changeBook, CancellationToken cancellationToken)
         {
-            var scopeValues = new Dictionary<string, object> { ["BookId"] = id };
-            using (_logger.BeginScope(scopeValues))
+            using (_logger.BeginScope(id))
             {
                 _logger.LogInformation("Book update started.");
-                Book requestedBook = await CheckIfBookExistsOrThrowException(id, cancellationToken,scopeValues);
+                Book requestedBook = await CheckIfBookExistsOrThrowException(id, cancellationToken,id);
 
                 _mapper.Map(changeBook, requestedBook);
 
@@ -137,12 +134,13 @@ namespace BookStoreMinimalApi.Application.Books.Services
 
         }
 
-        private async Task<Book> CheckIfBookExistsOrThrowException(int id, CancellationToken cancellationToken, Dictionary<string, object> scopeValues)
+        private async Task<Book> CheckIfBookExistsOrThrowException(int id, CancellationToken cancellationToken, object? scopeValue)
         {
             Book? requestedBook = await _bookRepository.GetBookById(id, cancellationToken);
             if (requestedBook is null)
             {
-                throw new EntityNotFoundException("Book with such ID wasn't found.", scopeValues);
+                _logger.LogWarning("Operation failed.");
+                throw new EntityNotFoundException("Book with such ID wasn't found.", scopeValue);
             }
             return requestedBook;
         }
