@@ -71,7 +71,7 @@ jobs:
           mkdir -p artifacts
           dotnet ef migrations bundle \
             --project BookStoreMinimalApi.Data/BookStoreMinimalApi.Data.csproj \
-            --startup-project BookStoreMinimalApi.Api/BookStoreMinimalApi.Api.csproj \
+            --startup-project BookStoreMinimalApi.Api/BookStoreMinimalApi.csproj \
             --configuration Release \
             --self-contained \
             --target-runtime linux-x64 \
