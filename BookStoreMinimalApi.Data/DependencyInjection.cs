@@ -23,7 +23,7 @@ namespace BookStoreMinimalApi.Data
         {
             if (connectionString is null)
             {
-                throw new Exception("Connection string is not provided");
+                throw new ArgumentNullException("Connection string is not provided");
             }
             services.AddDbContext<ApplicationContext>(options =>
                {
