@@ -7,16 +7,15 @@ namespace BookStoreMinimalApi.Domain.Exceptions
 {
     public class BaseException:Exception
     {
-        public Dictionary<string, object> ScopeValues { get; set; }
-
-        public BaseException(string message, Dictionary<string, object> scopeValues) : base(message)
+        public object? Scope { get; set; }
+        public BaseException(string message, object? scope=null) : base(message)
         {
-            ScopeValues = scopeValues;
+            Scope = scope;
         }
 
-        public BaseException(string message, Exception? innerException, Dictionary<string, object> scopeValues) : base(message, innerException)
+        public BaseException(string message, Exception? innerException, object? scope=null) : base(message, innerException)
         {
-            ScopeValues = scopeValues;
+            Scope = scope;
         }
 
     }

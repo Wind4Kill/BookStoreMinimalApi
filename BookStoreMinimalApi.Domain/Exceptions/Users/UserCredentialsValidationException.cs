@@ -7,6 +7,6 @@ namespace BookStoreMinimalApi.Domain.Exceptions.Users
 {
     public class UserCredentialsValidationException:BaseException
     {
-        public UserCredentialsValidationException (string message, Dictionary<string, object> scopeValues):base(message, scopeValues){}
+        public UserCredentialsValidationException (string message, object? scope):base(message, scope){}
     }
 }

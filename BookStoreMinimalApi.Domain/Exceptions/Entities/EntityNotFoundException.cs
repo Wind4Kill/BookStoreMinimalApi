@@ -8,8 +8,8 @@ namespace BookStoreMinimalApi.Application.Exceptions
 {
     public class EntityNotFoundException : BaseException
     {
-        public EntityNotFoundException(string message, Dictionary<string, object> scopeValues):base(message, scopeValues){}
+        public EntityNotFoundException(string message, object? scope):base(message, scope){}
 
-        public EntityNotFoundException(string message, Exception? inner, Dictionary<string, object> scopeValues) : base(message, inner, scopeValues) { }
+        public EntityNotFoundException(string message, Exception? inner, object? scope) : base(message, inner, scope) { }
     }
 }

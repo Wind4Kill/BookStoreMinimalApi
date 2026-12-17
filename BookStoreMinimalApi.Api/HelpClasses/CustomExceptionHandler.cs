@@ -11,12 +11,12 @@ namespace BookStoreMinimalApi.Api
     {
         public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
         {
-            var (statusCode, message) = exception switch
+            var (statusCode, message, scopeValues) = exception switch
             {
-                EntityNotFoundException => (StatusCodes.Status404NotFound, "Entity Not Found."),
-                UserCredentialsValidationException => (StatusCodes.Status400BadRequest, "Register validation data invalid."),
-                UserNotFoundException => (StatusCodes.Status404NotFound, "Requested user wasn't found."),
-                _ => (StatusCodes.Status500InternalServerError, "Interal Server Error")
+                EntityNotFoundException ex => (StatusCodes.Status404NotFound, "Entity Not Found.", ex.Scope),
+                UserCredentialsValidationException ex => (StatusCodes.Status400BadRequest, "Register validation data invalid.", ex.Scope),
+                UserNotFoundException ex => (StatusCodes.Status404NotFound, "Requested user wasn't found.", ex.Scope),
+                _ => (StatusCodes.Status500InternalServerError, "Interal Server Error", null)
             };
 
             ProblemDetails details = new ProblemDetails
@@ -26,12 +26,11 @@ namespace BookStoreMinimalApi.Api
                 Detail = exception.Message
             };
 
-            // BaseException? baseException = exception as BaseException;
-            // if (baseException is not null)
-            // {
-            //     using var scope = logger.BeginScope(baseException.ScopeValues);
-            // }
-            logger.LogError(exception, "{ErrorMessage}", message);
+            using (logger.BeginScope(scopeValues!))
+            {
+                logger.LogError(exception, "{ErrorMessage}", message);
+            }
+
             httpContext.Response.StatusCode = statusCode;
             await httpContext.Response.WriteAsJsonAsync(details, cancellationToken);
             return true;
