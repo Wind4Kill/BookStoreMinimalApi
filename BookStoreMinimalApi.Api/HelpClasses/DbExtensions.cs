@@ -51,17 +51,17 @@ namespace BookStoreMinimalApi
             return;
         }
 
-        public static async Task UpdateDatabase(this WebApplication app)
-        {
-            await using var scope = app.Services.CreateAsyncScope();
+        // public static async Task UpdateDatabase(this WebApplication app)
+        // {
+        //     await using var scope = app.Services.CreateAsyncScope();
 
-            var _context = scope.ServiceProvider.GetRequiredService<ApplicationContext>();
+        //     var _context = scope.ServiceProvider.GetRequiredService<ApplicationContext>();
 
-            if (_context.Database.GetPendingMigrations().Any())
-            {
-                await _context.Database.MigrateAsync();
-            }
-        }
+        //     if (_context.Database.GetPendingMigrations().Any())
+        //     {
+        //         await _context.Database.MigrateAsync();
+        //     }
+        // }
 
         public static async Task AddAdministrator(this WebApplication app)
         {

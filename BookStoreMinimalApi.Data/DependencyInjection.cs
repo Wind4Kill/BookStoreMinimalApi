@@ -12,23 +12,28 @@ using BookStoreMinimalApi.Application.Interfaces.Abstractions;
 using BookStoreMinimalApi.Data.Persistency;
 using BookStoreMinimalApi.Data.Caching;
 using BookStoreMinimalApi.Domain.Entities.User;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Hosting;
 
 namespace BookStoreMinimalApi.Data
 {
     public static class DependencyInjection
     {
-        public static IServiceCollection AddData(this IServiceCollection services, string? connectionString)
+        public static IServiceCollection AddData(this IServiceCollection services, string? connectionString, IWebHostEnvironment environment)
         {
             if (connectionString is null)
             {
                 throw new Exception("Connection string is not provided");
             }
             services.AddDbContext<ApplicationContext>(options =>
-            {
-                options.UseNpgsql(connectionString, options => options.EnableRetryOnFailure(5, TimeSpan.FromSeconds(10), null))
-                .LogTo((message) => Debug.WriteLine(message)).EnableSensitiveDataLogging()
-                .EnableDetailedErrors();
-            });
+               {
+                   options.UseNpgsql(connectionString, options => options.EnableRetryOnFailure(5, TimeSpan.FromSeconds(10), null));
+
+                   if (environment.IsDevelopment())
+                   {
+                       options.EnableDetailedErrors().EnableSensitiveDataLogging();
+                   }
+               });
             services.AddIdentityCore<User>(options =>
             {
                 options.Password.RequiredLength = 8; ;

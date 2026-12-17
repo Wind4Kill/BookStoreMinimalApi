@@ -17,7 +17,22 @@ using Serilog;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApiServices(builder.Configuration, builder.Environment);
 builder.Services.AddApplication(builder.Configuration);
-builder.Services.AddData(builder.Configuration.GetConnectionString("PostgreConnectionString"));
+string? dbConnectionString;
+if (builder.Environment.IsDevelopment())
+{
+      dbConnectionString = builder.Configuration.GetConnectionString("PostgreConnectionString")!;
+}
+else if (builder.Environment.IsProduction())
+{
+      dbConnectionString = builder.Configuration.GetConnectionString("NeonPostgreConnection")!;
+}
+else
+{
+      dbConnectionString = default;
+}
+
+builder.Services.AddData(dbConnectionString, builder.Environment);
+
 builder.Host.UseSerilog((context, configuration) =>
 {
       configuration.ReadFrom.Configuration(context.Configuration);
@@ -27,10 +42,10 @@ var app = builder.Build();
 
 app.UseStatusCodePages();
 app.UseSerilogRequestLogging();
-if (app.Environment.IsProduction()||app.Environment.IsDevelopment())
+if (app.Environment.IsProduction())
 {
       app.UseExceptionHandler();
-      await app.UpdateDatabase();
+      // await app.UpdateDatabase();
 
       var forwardedHeadersOptions = new ForwardedHeadersOptions()
       {
